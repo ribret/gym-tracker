@@ -180,6 +180,24 @@ const DATA = /*__DATA__*/null;
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const $ = id => document.getElementById(id);
+/* "Today" folgt der Uhr des Geraets (Berlin), nicht dem Bauzeitpunkt. Ist der Build von
+   gestern (z.B. Aufruf kurz nach Mitternacht, bevor neu gebaut wurde), rueckt der Streifen
+   um einen Tag weiter; die Prognose fuer heute ist als "Tomorrow" schon im Build enthalten. */
+DATA.stale_days = 0;
+(function reanchor() {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
+  const i = DATA.days.findIndex(d => d.date === today);
+  if (i < 0) { DATA.stale_days = 99; return; }          // Build aelter als das Prognosefenster
+  if (i === DATA.today_index) return;
+  DATA.stale_days = i - DATA.today_index;
+  DATA.today_index = i;
+  DATA.days.forEach((d, j) => {
+    const o = j - i;
+    d.horizon = o;
+    d.label = o <= -2 ? `${-o} days ago` : o === -1 ? "Yesterday" : o === 0 ? "Today"
+            : o === 1 ? "Tomorrow" : `In ${o} days`;
+  });
+})();
 const state = {
   day: DATA.today_index ?? 0,
   studio: localStorage.getItem("jr-studio") || "charlottenburg",
@@ -301,7 +319,8 @@ function render() {
   $("meta").textContent =
     `As of ${DATA.generated} · model trained on ${DATA.train_days} days ` +
     `(${DATA.train_rows.toLocaleString("en-US")} measurements, latest: ${DATA.last_data})` +
-    (DATA.live_updated ? ` · live measurements as of ${DATA.live_updated}` : "");
+    (DATA.live_updated ? ` · live measurements as of ${DATA.live_updated}` : "") +
+    (DATA.stale_days > 0 ? " · forecast built on an earlier day, a fresh build is on its way" : "");
 
   $("cardTitle").textContent = `${label} · ${day.weekday}, ${fmtDate(day.date)}`;
   const ctx = [];

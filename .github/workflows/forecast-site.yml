@@ -2,8 +2,10 @@ name: Forecast Site (GitHub Pages)
 
 # Baut die Prognose-Seite und veroeffentlicht sie auf GitHub Pages — ohne extra Hosting.
 # - "Knopfdruck": Actions-Tab -> "Forecast Site" -> "Run workflow"
-# - automatisch: 3x taeglich (krumme Minute, weil GitHub schedule-Trigger unter
-#   Last droppt; 3 Versuche/Tag machen mind. einen erfolgreichen Lauf sehr sicher)
+# - automatisch: collect.yml stoesst diesen Workflow an, sobald der letzte Build von
+#   einem frueheren Tag stammt (erste Messrunde nach Mitternacht) oder aelter als 3 h
+#   ist. Der Cron unten ist nur noch Sicherheitsnetz: GitHub feuert ihn real 1-2x/Tag
+#   und oft erst nachmittags, morgens stand die Seite deshalb auf dem Vortag.
 # Das Modell trainiert bei jedem Build frisch auf dem kompletten CSV -> die
 # Prognose verbessert sich automatisch mit jedem gesammelten Datentag.
 #
@@ -17,7 +19,7 @@ name: Forecast Site (GitHub Pages)
 
 on:
   schedule:
-    - cron: "23 4,10,15 * * *"   # ~06:23 / 12:23 / 17:23 Berlin (Sommerzeit)
+    - cron: "23 4,10,15 * * *"   # Sicherheitsnetz, feuert unzuverlaessig
   workflow_dispatch:
 
 permissions:

@@ -69,6 +69,8 @@ jobs:
           SAMPLES:          ${{ github.event.inputs.samples || '6' }}
           INTERVAL_SECONDS: ${{ github.event.inputs.interval_seconds || '1200' }}
           CHAIN: ${{ vars.COLLECT_CHAIN != 'off' && github.event.inputs.chain != 'false' }}
+          GH_TOKEN: ${{ github.token }}
+          SITE_MAX_AGE: "10800"   # Sekunden; Seite spaetestens alle 3 h neu bauen
         run: |
           set -u
           git config user.name  "gym-tracker[bot]"
@@ -96,6 +98,21 @@ jobs:
               [ "${pushed}" = 1 ] || echo "WARN: push nach 3 Versuchen fehlgeschlagen"
             fi
             echo "::endgroup::"
+
+            # Prognose-Seite neu bauen lassen, wenn ihr Build von einem frueheren Tag stammt
+            # oder aelter als SITE_MAX_AGE ist. Laeuft ueber diese Kette, weil der eigene
+            # Cron von forecast-site.yml nur 1-2x/Tag und oft erst nachmittags feuert
+            # (gemessen Nov/Dez 2026). Fehler hier beruehren die Messung nicht.
+            LAST=$(gh api "repos/${GITHUB_REPOSITORY}/commits/gh-pages" --jq .commit.committer.date 2>/dev/null || true)
+            if [ -n "${LAST}" ]; then
+              AGE=$(( $(date +%s) - $(date -d "${LAST}" +%s) ))
+              if [ "$(TZ='Europe/Berlin' date -d "${LAST}" +%F)" != "$(TZ='Europe/Berlin' date +%F)" ] \
+                 || [ "${AGE}" -ge "${SITE_MAX_AGE}" ]; then
+                gh workflow run forecast-site.yml --ref main -R "${GITHUB_REPOSITORY}" \
+                  && echo "Seiten-Build angestossen (letzter Build ${LAST})" \
+                  || echo "WARN: Seiten-Build konnte nicht angestossen werden"
+              fi
+            fi
 
             # driftfrei: bis zum festen Zeitpunkt START + i*INTERVAL schlafen. Nach der
             # LETZTEN Runde (nur bei aktiver Kette) bis ~90 s vor dem naechsten Termin,
